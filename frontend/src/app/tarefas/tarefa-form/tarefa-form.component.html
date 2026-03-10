@@ -1,0 +1,111 @@
+<po-page-edit
+  [p-title]="title"
+  [p-breadcrumb]="breadcrumb"
+  (p-save)="salvar()"
+  (p-cancel)="voltar()"
+  [p-disable-submit]="form.invalid || salvando">
+
+  <po-loading-overlay [p-screen-lock]="carregando"></po-loading-overlay>
+
+  <div *ngIf="!carregando">
+    <form [formGroup]="form">
+      <div class="po-row">
+        <div class="po-col po-lg-2 po-md-3 po-sm-12">
+          <po-input
+            p-label="Código"
+            formControlName="ZZG_CODIGO"
+            p-readonly="true">
+          </po-input>
+        </div>
+        <div class="po-col po-lg-8 po-md-6 po-sm-12">
+          <po-input
+            p-label="Título"
+            formControlName="ZZG_TITULO"
+            [p-maxlength]="50"
+            p-placeholder="Título da tarefa">
+          </po-input>
+        </div>
+        <div class="po-col po-lg-2 po-md-3 po-sm-12">
+          <po-select
+            p-label="Status"
+            formControlName="ZZG_SITUAC"
+            [p-options]="situacoes">
+          </po-select>
+        </div>
+      </div>
+
+      <div class="po-row">
+        <div class="po-col po-lg-12">
+          <po-textarea
+            p-label="Descrição"
+            formControlName="ZZG_DESCRI"
+            p-placeholder="Descrição da tarefa"
+            [p-rows]="4">
+          </po-textarea>
+        </div>
+      </div>
+
+      <div class="po-row">
+        <div class="po-col po-lg-3 po-md-4 po-sm-12">
+          <po-datepicker
+            p-label="Data de Criação"
+            formControlName="ZZG_DTINC">
+          </po-datepicker>
+        </div>
+        <div class="po-col po-lg-3 po-md-4 po-sm-12">
+          <po-datepicker
+            p-label="Data de Conclusão"
+            formControlName="ZZG_DTCONC">
+          </po-datepicker>
+        </div>
+        <div class="po-col po-lg-3 po-md-4 po-sm-12" style="display:flex; align-items:flex-end; padding-bottom:8px;">
+          <po-button
+            p-label="Adicionar Subtarefa"
+            p-kind="secondary"
+            (p-click)="abrirModalSubtarefa()">
+          </po-button>
+        </div>
+      </div>
+    </form>
+
+    <div class="po-row po-mt-4">
+      <div class="po-col po-lg-12">
+        <po-table
+          [p-columns]="colunasSubtarefas"
+          [p-items]="subtarefasDisplay"
+          [p-actions]="acoesSubtarefa">
+        </po-table>
+      </div>
+    </div>
+  </div>
+</po-page-edit>
+
+<po-modal
+  #modalSubtarefa
+  [p-title]="subtarefaEditandoIndex >= 0 ? 'Editar Subtarefa' : 'Adicionar Subtarefa'"
+  [p-primary-action]="modalPrimaryAction"
+  [p-secondary-action]="modalSecondaryAction">
+  <form [formGroup]="subtarefaForm">
+    <po-input
+      p-label="Descrição"
+      formControlName="ZZH_DESCRI"
+      [p-maxlength]="100"
+      p-placeholder="Descrição da subtarefa">
+    </po-input>
+    <po-input
+      p-label="Responsável"
+      formControlName="ZZH_RESPON"
+      [p-maxlength]="50"
+      p-placeholder="Nome do responsável">
+    </po-input>
+    <po-select
+      p-label="Status"
+      formControlName="ZZH_STATUS"
+      [p-options]="statusSubtarefa">
+    </po-select>
+    <po-datepicker
+      p-label="Data de Conclusão"
+      formControlName="ZZH_DTCONC">
+    </po-datepicker>
+  </form>
+</po-modal>

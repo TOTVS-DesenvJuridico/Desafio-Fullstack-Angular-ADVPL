@@ -1,0 +1,16 @@
+X3_ARQUIVO;X3_CAMPO;X3_TIPO;X3_TAMANHO;X3_DECIMAL;X3_TITULO;X3_DESCRIC;X3_PICTURE;X3_VALID;X3_RELACAO;X3_CBOX;X3_F3;X3_NIVEL;X3_RESERV;X3_CHECK;X3_TRIGGER;X3_PROPRI;X3_BROWSE;X3_VISUAL;X3_CONTEXT;X3_CMP;X3_OBRIGAT
+ZZG;ZZG_FILIAL;C;2;0;Filial;Filial;@! ;;;
+ZZG;ZZG_CODIGO;C;10;0;Código;Código (Numeração Automática);@! ;;N;1;U; ; ; ;S;S; ; ;S
+ZZG;ZZG_TITULO;C;50;0;Título;Título da Tarefa;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZG;ZZG_DESCRI;M;10;0;Descrição;Descrição da Tarefa;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZG;ZZG_SITUAC;C;1;0;Situação;1=Pendente 2=Andamento 3=Concluída 4=Cancelada;@! ;N;N;1=Pendente,2=Andamento,3=Concluída,4=Cancelada; ; ; ; ; ;S;S; ; ;S
+ZZG;ZZG_USUINC;C;20;0;Usuário Inclusão;Usuário de Inclusão;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZG;ZZG_DTCONC;D;8;0;Data Inclusão;Data de Inclusão;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZG;ZZG_DTINC;D;8;0;Data Conclusão;Data de Conclusão;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZH;ZZH_FILIAL;C;2;0;Filial;Filial;@! ;;;
+ZZH;ZZH_CODTAR;C;10;0;Código Tarefa;FK da Tarefa;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZH;ZZH_CODIGO;C;10;0;Código;Código SubTarefa (Numeração Automática);@! ;;N;2;U; ; ; ;S;S; ; ;S
+ZZH;ZZH_DESCRI;C;50;0;Descrição;Descrição da SubTarefa;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZH;ZZH_RESPON;C;50;0;Responsável;Responsável;@! ;;N; ; ; ; ; ;S;S; ; ;S
+ZZH;ZZH_STATUS;C;1;0;Status;1=Pendente 2=Andamento 3=Concluída 4=Cancelada;@! ;N;N;1=Pendente,2=Andamento,3=Concluída,4=Cancelada; ; ; ; ; ;S;S; ; ;S
+ZZH;ZZH_DTCONC;D;8;0;Data Conclusão;Data Conclusão;@! ;;N; ; ; ; ; ;S;S; ; ;S

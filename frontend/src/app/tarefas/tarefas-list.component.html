@@ -1,0 +1,14 @@
+<po-page-list
+  p-title="Gerenciador de Tarefas"
+  [p-actions]="pageActions"
+  [p-breadcrumb]="breadcrumb"
+  [p-filter]="filter">
+  <po-table
+    [p-items]="tarefas"
+    [p-columns]="columns"
+    [p-actions]="tableActions"
+    [p-loading]="carregando"
+    p-sticky
+    [p-sort]="true">
+  </po-table>
+</po-page-list>
