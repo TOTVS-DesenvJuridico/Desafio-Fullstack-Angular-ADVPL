@@ -1,0 +1,19 @@
+<po-page-default
+  p-title="Gerenciador de Tarefas"
+  [p-actions]="acoesPagina">
+
+  <po-loading-overlay
+    *ngIf="carregando"
+    [p-screen-lock]="true">
+  </po-loading-overlay>
+
+  <po-table
+    [p-columns]="colunas"
+    [p-items]="tarefas"
+    [p-actions]="acoesLinha"
+    [p-striped]="true"
+    [p-sort]="true"
+    [p-text-wrap]="true">
+  </po-table>
+
+</po-page-default>
