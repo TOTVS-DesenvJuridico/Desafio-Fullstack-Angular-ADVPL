@@ -1,0 +1,634 @@
+#include 'totvs.ch'
+#include 'tlpp-core.th'
+#include 'tlpp-rest.th'
+
+namespace tarefas.api
+
+/*/{Protheus.doc} ZZTARAPI
+    API REST do Gerenciador de Tarefas (TLPP).
+    Expoe as tabelas ZZG (tarefas) e ZZH (subtarefas) para o
+    frontend Angular/PO-UI.
+
+    URL base (conforme appserver.ini): https://srverp:2200/api
+
+    Rotas:
+      GET    /api/tarefas            -> lista todas
+      GET    /api/tarefas/:codigo    -> detalhe + subtarefas
+      POST   /api/tarefas            -> inclui
+      PUT    /api/tarefas/:codigo    -> altera
+      DELETE /api/tarefas/:codigo    -> exclui
+
+    As gravacoes reaproveitam o model MVC 'ZZTAR' via FWLoadModel,
+    garantindo as 3 validacoes do teste tambem pela via REST.
+    @author Dario Leandro
+/*/
+
+//===================================================================
+@get('/api/tarefas')
+/*/{Protheus.doc} U_ZZTARGL
+    GET /api/tarefas - lista todas as tarefas (sem subtarefas)
+    @type Function
+/*/
+Function U_ZZTARGL() as logical
+
+    Local lRet      := .T. as logical
+    Local lRPC      := .F. as logical
+    Local aItens    := {}  as array
+    Local oItem     := nil as object
+    Local bLastErr  := errorblock({|e| err: e, break(err)}) as codeblock
+
+    Private err     := errorClass():new()
+
+    // Sobe ambiente se chamado fora de contexto Protheus
+    IF type('cEmpAnt') <> 'C'
+        rpcSetType(3)
+        rpcSetEnv('99','01')
+        lRPC := .T.
+    EndIF
+
+    BEGIN SEQUENCE
+
+        dbSelectArea('ZZG')
+        ZZG->(dbSetOrder(1))
+        ZZG->(dbGoTop())
+
+        While !ZZG->(Eof())
+            oItem := JsonObject():new()
+            oItem['ZZG_CODIGO'] := alltrim(ZZG->ZZG_CODIGO)
+            oItem['ZZG_TITULO'] := alltrim(ZZG->ZZG_TITULO)
+            oItem['ZZG_DESCRI'] := alltrim(ZZG->ZZG_DESCRI)
+            oItem['ZZG_SITUAC'] := alltrim(ZZG->ZZG_SITUAC)
+            oItem['ZZG_USUINC'] := alltrim(ZZG->ZZG_USUINC)
+            oItem['ZZG_DTINC']  := dToC(ZZG->ZZG_DTINC)
+            oItem['ZZG_DTCONC'] := dToC(ZZG->ZZG_DTCONC)
+            aAdd(aItens, oItem)
+            ZZG->(dbSkip())
+        End
+
+        oRest:setKeyHeaderResponse('Content-Type','application/json')
+        oRest:setResponse(fJsonLista(aItens))
+
+    RECOVER
+
+        lRet := .F.
+        oRest:setStatusCode(500)
+        oRest:setFault('Erro ao listar tarefas: ' + err:description)
+
+    END SEQUENCE
+
+    IF lRPC
+        rpcClearEnv()
+    EndIF
+
+Return lRet
+
+//===================================================================
+@get('/api/tarefas/:codigo')
+/*/{Protheus.doc} U_ZZTARGU
+    GET /api/tarefas/:codigo - detalhe da tarefa + subtarefas
+    @type Function
+/*/
+Function U_ZZTARGU(cCod) as logical
+
+    Local lRet      := .T. as logical
+    Local lRPC      := .F. as logical
+    Local jPath     := nil as json
+    Local oResp     := nil as object
+    Local aSubs     := {}  as array
+    Local oSub      := nil as object
+    Local bLastErr  := errorblock({|e| err: e, break(err)}) as codeblock
+
+    Private err     := errorClass():new()
+
+    IF type('cEmpAnt') <> 'C'
+        rpcSetType(3)
+        rpcSetEnv('99','01')
+        lRPC := .T.
+    EndIF
+
+    BEGIN SEQUENCE
+
+        // Pega o codigo do path param (ou do parametro da funcao)
+        IF empty(cCod)
+            jPath := oRest:getPathParamsRequest()
+            cCod  := alltrim(jPath['codigo'])
+        EndIF
+
+        dbSelectArea('ZZG')
+        ZZG->(dbSetOrder(1))
+
+        IF !ZZG->(dbSeek(xFilial('ZZG') + cCod))
+            oRest:setStatusCode(404)
+            oRest:setFault('Tarefa nao encontrada')
+            lRet := .F.
+            break(err)
+        EndIF
+
+        oResp := JsonObject():new()
+        oResp['ZZG_CODIGO'] := alltrim(ZZG->ZZG_CODIGO)
+        oResp['ZZG_TITULO'] := alltrim(ZZG->ZZG_TITULO)
+        oResp['ZZG_DESCRI'] := alltrim(ZZG->ZZG_DESCRI)
+        oResp['ZZG_SITUAC'] := alltrim(ZZG->ZZG_SITUAC)
+        oResp['ZZG_USUINC'] := alltrim(ZZG->ZZG_USUINC)
+        oResp['ZZG_DTINC']  := dToC(ZZG->ZZG_DTINC)
+        oResp['ZZG_DTCONC'] := dToC(ZZG->ZZG_DTCONC)
+
+        // Subtarefas pelo indice 2 (FILIAL+CODTAR+CODIGO)
+        dbSelectArea('ZZH')
+        ZZH->(dbSetOrder(2))
+        IF ZZH->(dbSeek(xFilial('ZZH') + cCod))
+            While !ZZH->(Eof()) .And. alltrim(ZZH->ZZH_CODTAR) == alltrim(cCod)
+                oSub := JsonObject():new()
+                oSub['ZZH_CODIGO'] := alltrim(ZZH->ZZH_CODIGO)
+                oSub['ZZH_CODTAR'] := alltrim(ZZH->ZZH_CODTAR)
+                oSub['ZZH_DESCRI'] := alltrim(ZZH->ZZH_DESCRI)
+                oSub['ZZH_RESPON'] := alltrim(ZZH->ZZH_RESPON)
+                oSub['ZZH_STATUS'] := alltrim(ZZH->ZZH_STATUS)
+                oSub['ZZH_DTCONC'] := dToC(ZZH->ZZH_DTCONC)
+                aAdd(aSubs, oSub)
+                ZZH->(dbSkip())
+            End
+        EndIF
+
+        oResp['subtarefas'] := aSubs
+
+        oRest:setKeyHeaderResponse('Content-Type','application/json')
+        oRest:setResponse(oResp:toJson())
+
+    RECOVER
+
+        IF lRet   // erro inesperado (nao foi o 404 ja tratado)
+            oRest:setStatusCode(500)
+            oRest:setFault('Erro ao buscar tarefa: ' + err:description)
+        EndIF
+        lRet := .F.
+
+    END SEQUENCE
+
+    IF lRPC
+        rpcClearEnv()
+    EndIF
+
+Return lRet
+
+//===================================================================
+@post('/api/tarefas')
+/*/{Protheus.doc} U_ZZTARPO
+    POST /api/tarefas - inclui nova tarefa via FWMODEL
+    @type Function
+/*/
+Function U_ZZTARPO() as logical
+
+    Local lRet  := .T. as logical
+    Local lRPC  := .F. as logical
+    Local cBody := '' as character
+    Local cRet  := '' as character
+
+    IF type('cEmpAnt') <> 'C'
+        rpcSetType(3)
+        rpcSetEnv('99','01')
+        lRPC := .T.
+    EndIF
+
+    cBody := oRest:getBodyRequest()
+    cRet  := fGravaTar(cBody, 3)   // 3 = inclusao
+
+    oRest:setKeyHeaderResponse('Content-Type','application/json')
+
+    IF 'erro' $ lower(cRet)
+        oRest:setStatusCode(400)
+        oRest:setResponse(cRet)
+        lRet := .F.
+    Else
+        oRest:setStatusCode(201)
+        oRest:setResponse(cRet)
+    EndIF
+
+    IF lRPC
+        rpcClearEnv()
+    EndIF
+
+Return lRet
+
+//===================================================================
+@put('/api/tarefas/:codigo')
+/*/{Protheus.doc} U_ZZTARPU
+    PUT /api/tarefas/:codigo - altera tarefa via FWMODEL
+    @type Function
+/*/
+Function U_ZZTARPU(cCod) as logical
+
+    Local lRet  := .T. as logical
+    Local lRPC  := .F. as logical
+    Local jPath := nil as json
+    Local cBody := '' as character
+    Local cRet  := '' as character
+
+    IF type('cEmpAnt') <> 'C'
+        rpcSetType(3)
+        rpcSetEnv('99','01')
+        lRPC := .T.
+    EndIF
+
+    IF empty(cCod)
+        jPath := oRest:getPathParamsRequest()
+        cCod  := alltrim(jPath['codigo'])
+    EndIF
+
+    cBody := oRest:getBodyRequest()
+    cRet  := fGravaTar(cBody, 4, cCod)   // 4 = alteracao
+
+    oRest:setKeyHeaderResponse('Content-Type','application/json')
+
+    IF 'erro' $ lower(cRet)
+        oRest:setStatusCode(400)
+        oRest:setResponse(cRet)
+        lRet := .F.
+    Else
+        oRest:setStatusCode(200)
+        oRest:setResponse(cRet)
+    EndIF
+
+    IF lRPC
+        rpcClearEnv()
+    EndIF
+
+Return lRet
+
+//===================================================================
+@delete('/api/tarefas/:codigo')
+/*/{Protheus.doc} U_ZZTARDE
+    DELETE /api/tarefas/:codigo - exclui tarefa via FWMODEL
+    @type Function
+/*/
+Function U_ZZTARDE(cCod) as logical
+
+    Local lRet  := .T. as logical
+    Local lRPC  := .F. as logical
+    Local jPath := nil as json
+    Local cRet  := '' as character
+
+    IF type('cEmpAnt') <> 'C'
+        rpcSetType(3)
+        rpcSetEnv('99','01')
+        lRPC := .T.
+    EndIF
+
+    IF empty(cCod)
+        jPath := oRest:getPathParamsRequest()
+        cCod  := alltrim(jPath['codigo'])
+    EndIF
+
+    cRet := fExcluiTar(cCod)
+
+    oRest:setKeyHeaderResponse('Content-Type','application/json')
+
+    IF 'erro' $ lower(cRet)
+        oRest:setStatusCode(400)
+        oRest:setResponse(cRet)
+        lRet := .F.
+    Else
+        oRest:setStatusCode(200)
+        oRest:setResponse(cRet)
+    EndIF
+
+    IF lRPC
+        rpcClearEnv()
+    EndIF
+
+Return lRet
+
+//===================================================================
+// Funcoes auxiliares
+//===================================================================
+
+/*/{Protheus.doc} fJsonLista
+    Empacota o array de tarefas no formato {"items":[...]}
+    @type Static Function
+/*/
+Static Function fJsonLista(aItens) as character
+
+    Local oWrap := JsonObject():new() as object
+
+    oWrap['items'] := aItens
+
+Return oWrap:toJson()
+
+/*/{Protheus.doc} fGravaTar
+    Inclui (3) ou altera (4) tarefa via FWMODEL.
+    Reaproveita o model ZZTAR com todas as validacoes do teste.
+    @type Static Function
+/*/
+Static Function fGravaTar(cBody, nOper, cCod) as character
+
+    Local oModel    := nil as object
+    Local oJson     := nil as object
+    Local oGrd      := nil as object
+    Local aSubs     := {}  as array
+    Local nI        := 0   as numeric
+    Local lOk       := .F. as logical
+    Local cErro     := '' as character
+    Local cParse    := '' as character
+    Local cRetorno  := '' as character
+    Local cCodSub   := '' as character
+    Local bErroAnt  := nil as codeblock
+
+    Default cCod := ''
+
+    // Captura qualquer excecao do AdvPL para retornar a mensagem real
+    // em vez de um 500 generico sem informacao.
+    Private oErroBlk := nil
+
+    bErroAnt := errorBlock({|e| oErroBlk := e, break(e)})
+
+    BEGIN SEQUENCE
+
+        oJson  := JsonObject():new()
+        cParse := oJson:fromJson(cBody)
+
+        IF valType(cParse) == 'C'
+            cRetorno := '{"erro":"JSON invalido: ' + cParse + '"}'
+            break(nil)
+        EndIF
+
+        // Carrega o model MVC (reaproveita as validacoes do ZZTAR)
+        // SetFunName: necessario para que o FWLoadModel localize as
+        // Static Functions do ZZTAR (viewdef/modeldef) quando chamado
+        // pela API, cujo FunName e U_ZZTARPO e nao ZZTAR.
+        SetFunName('ZZTAR')
+        oModel := FWLoadModel('ZZTAR')
+        oModel:setOperation(nOper)
+
+        IF nOper == 4   // alteracao: posiciona no registro existente
+            dbSelectArea('ZZG')
+            ZZG->(dbSetOrder(1))
+            IF !ZZG->(dbSeek(xFilial('ZZG') + cCod))
+                cRetorno := '{"erro":"Tarefa nao encontrada para alteracao"}'
+                break(nil)
+            EndIF
+        EndIF
+
+        oModel:activate()
+
+        // --- Campos do master (ZZG) ---
+        oModel:setValue('ZZGMAS','ZZG_TITULO', oJson['ZZG_TITULO'])
+        oModel:setValue('ZZGMAS','ZZG_DESCRI', oJson['ZZG_DESCRI'])
+        oModel:setValue('ZZGMAS','ZZG_SITUAC', oJson['ZZG_SITUAC'])
+
+        IF oJson:hasProperty('ZZG_DTCONC') .And. !empty(oJson['ZZG_DTCONC'])
+            oModel:setValue('ZZGMAS','ZZG_DTCONC', fStrData(oJson['ZZG_DTCONC']))
+        EndIF
+
+        // --- Grid de subtarefas (ZZH) ---
+        IF oJson:hasProperty('subtarefas')
+            aSubs := oJson['subtarefas']
+
+            IF valType(aSubs) == 'A' .And. len(aSubs) > 0
+                oGrd := oModel:getModel('ZZHDET')
+
+                For nI := 1 To len(aSubs)
+                    // A partir da 2a subtarefa, adiciona nova linha no grid
+                    IF nI > 1
+                        oGrd:addLine()
+                    EndIF
+
+                    // ZZH_CODIGO: numeracao automatica unica.
+                    // Via REST o addIncrementView da tela nao roda, entao
+                    // geramos o codigo manualmente. getSxeNum para campo
+                    // tipo C ja retorna a string formatada, sem strZero.
+                    // Usamos getSxeNum para garantir unicidade GLOBAL
+                    // (indice 1 = FILIAL+CODIGO). Sem isso o campo vai vazio
+                    // e viola a unicidade (zzh990_unq).
+                    cCodSub := getSxeNum('ZZH','ZZH_CODIGO')
+                    oGrd:loadValue('ZZH_CODIGO', cCodSub)
+                    confirmSX8()   // confirma a numeracao reservada
+
+                    // setValue dispara as validacoes de cada campo do grid
+                    oGrd:setValue('ZZH_DESCRI', aSubs[nI]['ZZH_DESCRI'])
+                    oGrd:setValue('ZZH_RESPON', aSubs[nI]['ZZH_RESPON'])
+                    oGrd:setValue('ZZH_STATUS', aSubs[nI]['ZZH_STATUS'])
+
+                    IF aSubs[nI]:hasProperty('ZZH_DTCONC') .And. !empty(aSubs[nI]['ZZH_DTCONC'])
+                        oGrd:setValue('ZZH_DTCONC', fStrData(aSubs[nI]['ZZH_DTCONC']))
+                    EndIF
+                Next nI
+            EndIF
+        EndIF
+
+        // --- Validacao das regras de negocio do teste ---
+        // Reforcada aqui na API para garantir que dispare via REST,
+        // independente do fluxo interno do model.
+        cErro := fVldRegra(oModel)
+        IF !empty(cErro)
+            cRetorno := '{"erro":"' + cErro + '"}'
+            oModel:deActivate()
+            break(nil)
+        EndIF
+
+        // --- Valida e grava ---
+        IF oModel:vldData()
+            lOk := oModel:commitData()
+        EndIF
+
+        IF !lOk
+            cErro    := fErroMdl(oModel)
+            cRetorno := '{"erro":"' + cErro + '"}'
+            oModel:deActivate()
+            break(nil)
+        EndIF
+
+        // Sucesso: recupera o codigo gerado
+        cCod     := alltrim(oModel:getValue('ZZGMAS','ZZG_CODIGO'))
+        cRetorno := '{"sucesso":true,"ZZG_CODIGO":"' + cCod + '"}'
+        oModel:deActivate()
+
+    RECOVER
+
+        // Se houve excecao do AdvPL (oErroBlk preenchido), monta a mensagem
+        IF oErroBlk != nil .And. empty(cRetorno)
+            cErro    := strTran(oErroBlk:description, '"', "'")
+
+            // Grava no console log do servidor para diagnostico
+            ConOut('=== ERRO ZZTARAPI fGravaTar ===')
+            ConOut('Descricao: ' + oErroBlk:description)
+            ConOut('Operacao : ' + cValToChar(nOper))
+            IF valType(oErroBlk:errorStack) == 'C'
+                ConOut('Stack: ' + oErroBlk:errorStack)
+            EndIF
+            ConOut('================================')
+
+            cRetorno := '{"erro":"Excecao: ' + cErro + '"}'
+
+            // Garante desativacao do model se ainda estiver ativo
+            IF oModel != nil .And. oModel:isActive()
+                oModel:deActivate()
+            EndIF
+        EndIF
+
+    END SEQUENCE
+
+    // Restaura o errorblock anterior
+    errorBlock(bErroAnt)
+
+Return cRetorno
+
+/*/{Protheus.doc} fExcluiTar
+    Exclui tarefa via FWMODEL (operacao 5).
+    @type Static Function
+/*/
+Static Function fExcluiTar(cCod) as character
+
+    Local oModel := nil as object
+    Local lOk    := .F. as logical
+    Local cErro  := '' as character
+
+    dbSelectArea('ZZG')
+    ZZG->(dbSetOrder(1))
+    IF !ZZG->(dbSeek(xFilial('ZZG') + cCod))
+        Return '{"erro":"Tarefa nao encontrada"}'
+    EndIF
+
+    oModel := FWLoadModel('ZZTAR')
+    oModel:setOperation(5)   // 5 = exclusao
+    oModel:activate()
+
+    IF oModel:vldData()
+        lOk := oModel:commitData()
+    EndIF
+
+    IF !lOk
+        cErro := fErroMdl(oModel)
+        oModel:deActivate()
+        Return '{"erro":"' + cErro + '"}'
+    EndIF
+
+    oModel:deActivate()
+
+Return '{"sucesso":true}'
+
+/*/{Protheus.doc} fVldRegra
+    Valida as regras de negocio do teste, reforcadas na API para
+    garantir o disparo via REST.
+
+    REGRA 1: se TODAS as subtarefas estiverem Concluidas (status '3'),
+             atualiza a situacao da tarefa para '3' automaticamente.
+    REGRA 2: nao permite concluir a tarefa (situacao '3') se houver
+             subtarefa com status '1' (Pendente).
+    REGRA 3: data de conclusao nao pode ser anterior a data de inclusao.
+
+    @param  oModel - model ativo
+    @return cErro  - mensagem de erro ('' se tudo ok)
+/*/
+Static Function fVldRegra(oModel) as character
+
+    Local oMas   := oModel:getModel('ZZGMAS') as object
+    Local oGrd   := oModel:getModel('ZZHDET') as object
+    Local cSit   := '' as character
+    Local dInc   := CtoD('') as date
+    Local dConc  := CtoD('') as date
+    Local nRows  := 0 as numeric
+    Local nConc  := 0 as numeric
+    Local nPend  := 0 as numeric
+    Local nI     := 0 as numeric
+    Local cErro  := '' as character
+
+    cSit  := oMas:getValue('ZZG_SITUAC')
+    dInc  := oMas:getValue('ZZG_DTINC')
+    dConc := oMas:getValue('ZZG_DTCONC')
+    nRows := oGrd:length()
+
+    // Conta subtarefas por status
+    For nI := 1 To nRows
+        oGrd:goLine(nI)
+        Do Case
+            Case oGrd:getValue('ZZH_STATUS') == '3' ; nConc++
+            Case oGrd:getValue('ZZH_STATUS') == '1' ; nPend++
+        End Case
+    Next nI
+
+    // REGRA 1: todas concluidas -> conclui a tarefa automaticamente
+    If nRows > 0 .And. nConc == nRows
+        oMas:setValue('ZZG_SITUAC', '3')
+        cSit := '3'
+    EndIf
+
+    // REGRA 2: nao conclui tarefa com subtarefa pendente
+    If cSit == '3' .And. nPend > 0
+        cErro := 'Existem subtarefas pendentes. Conclua-as antes de concluir a tarefa.'
+        Return cErro
+    EndIf
+
+    // REGRA 3: data de conclusao nao pode ser anterior a inclusao
+    If !empty(dConc) .And. !empty(dInc) .And. dConc < dInc
+        cErro := 'Data de Conclusao nao pode ser anterior a Data de Inclusao.'
+        Return cErro
+    EndIf
+
+Return cErro
+
+/*/{Protheus.doc} fErroMdl
+    Extrai a mensagem de erro do model para o JSON de retorno.
+    @type Static Function
+/*/
+Static Function fErroMdl(oModel) as character
+
+    Local aErro := oModel:getErrorMessage() as array
+    Local cErro := 'Erro ao gravar' as character
+
+    // aErro[6] = mensagem de erro
+    IF valType(aErro) == 'A' .And. len(aErro) >= 6
+        cErro := alltrim(aErro[6])
+    EndIF
+
+    cErro := strTran(cErro, '"', "'")   // evita quebrar o JSON
+
+Return cErro
+
+/*/{Protheus.doc} fStrData
+    Converte string de data para tipo Date, aceitando varios formatos
+    que o frontend pode enviar:
+      - ISO completo:  '2026-06-25T00:00:00.000Z'
+      - ISO simples:   '2026-06-25'
+      - BR:            '25/06/2026'
+      - AdvPL DToS:    '20260625'
+    Retorna data vazia (CToD('')) se nao conseguir converter.
+    @type Static Function
+/*/
+Static Function fStrData(cData) as date
+
+    Local dRet := CToD('') as date
+    Local cAux := '' as character
+    Local cAno := '' as character
+    Local cMes := '' as character
+    Local cDia := '' as character
+
+    cAux := alltrim(cData)
+
+    IF empty(cAux)
+        Return dRet
+    EndIF
+
+    Do Case
+        // Formato BR: dd/mm/aaaa (ja tem barras)
+        Case '/' $ cAux
+            dRet := CToD(cAux)
+
+        // Formato ISO: aaaa-mm-dd (com ou sem hora)
+        Case '-' $ cAux
+            // Pega so a parte da data (antes do 'T' se houver)
+            cAux := substr(cAux, 1, 10)   // 'aaaa-mm-dd'
+            cAno := substr(cAux, 1, 4)
+            cMes := substr(cAux, 6, 2)
+            cDia := substr(cAux, 9, 2)
+            // Monta no formato BR e converte
+            dRet := CToD(cDia + '/' + cMes + '/' + cAno)
+
+        // Formato AdvPL: aaaammdd (8 digitos sem separador)
+        Case len(cAux) == 8 .And. isDigit(left(cAux,1))
+            dRet := sToD(cAux)
+
+        Otherwise
+            dRet := CToD(cAux)
+    EndCase
+
+Return dRet
