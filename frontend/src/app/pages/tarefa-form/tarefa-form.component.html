@@ -1,0 +1,126 @@
+<po-page-default
+  [p-title]="titulo"
+  [p-actions]="acoesPagina">
+
+  <po-loading-overlay
+    *ngIf="carregando"
+    [p-screen-lock]="true">
+  </po-loading-overlay>
+
+  <!-- Dados da Tarefa (cabecalho) -->
+  <div class="po-row">
+    <po-input
+      class="po-md-3"
+      *ngIf="modo !== 'novo'"
+      name="codigo"
+      p-label="Codigo"
+      [(ngModel)]="tarefa.ZZG_CODIGO"
+      [p-disabled]="true">
+    </po-input>
+
+    <po-input
+      class="po-md-9"
+      name="titulo"
+      p-label="Titulo"
+      [p-required]="true"
+      [p-maxlength]="50"
+      [(ngModel)]="tarefa.ZZG_TITULO"
+      [p-disabled]="somenteLeitura">
+    </po-input>
+  </div>
+
+  <div class="po-row">
+    <po-textarea
+      class="po-md-12"
+      name="descricao"
+      p-label="Descricao"
+      [p-required]="true"
+      [(ngModel)]="tarefa.ZZG_DESCRI"
+      [p-disabled]="somenteLeitura">
+    </po-textarea>
+  </div>
+
+  <div class="po-row">
+    <po-select
+      class="po-md-4"
+      name="situacao"
+      p-label="Situacao"
+      [p-options]="opcoesSituacao"
+      [ngModel]="tarefa.ZZG_SITUAC"
+      (ngModelChange)="tarefa.ZZG_SITUAC = $event"
+      [p-disabled]="somenteLeitura">
+    </po-select>
+
+    <po-datepicker
+      class="po-md-4"
+      name="dtInc"
+      p-label="Data de Inclusao"
+      [(ngModel)]="tarefa.ZZG_DTINC"
+      [p-disabled]="true">
+    </po-datepicker>
+
+    <po-datepicker
+      class="po-md-4"
+      name="dtConc"
+      p-label="Data de Conclusao"
+      [(ngModel)]="tarefa.ZZG_DTCONC"
+      [p-disabled]="somenteLeitura">
+    </po-datepicker>
+  </div>
+
+  <!-- Grid de Subtarefas -->
+  <div class="po-row" style="margin-top: 16px;">
+    <h3 class="po-md-12">Subtarefas</h3>
+  </div>
+
+  <po-table
+    [p-columns]="colunasSub"
+    [p-items]="subtarefas"
+    [p-actions]="somenteLeitura ? [] : acoesSub"
+    [p-striped]="true"
+    [p-text-wrap]="true">
+  </po-table>
+
+</po-page-default>
+
+<!-- Modal de inclusao/edicao de subtarefa -->
+<po-modal
+  #modalSub
+  p-title="Subtarefa"
+  [p-primary-action]="modalConfirmar"
+  [p-secondary-action]="modalCancelar">
+
+  <div class="po-row">
+    <po-input
+      class="po-md-12"
+      name="subDescri"
+      p-label="Descricao"
+      [p-required]="true"
+      [p-maxlength]="50"
+      [(ngModel)]="subEdit.ZZH_DESCRI">
+    </po-input>
+  </div>
+
+  <div class="po-row">
+    <po-input
+      class="po-md-12"
+      name="subRespon"
+      p-label="Responsavel"
+      [p-required]="true"
+      [p-maxlength]="50"
+      [(ngModel)]="subEdit.ZZH_RESPON">
+    </po-input>
+  </div>
+
+  <div class="po-row">
+    <po-select
+      class="po-md-12"
+      name="subStatus"
+      p-label="Status"
+      [p-options]="opcoesSituacao"
+      [ngModel]="subEdit.ZZH_STATUS"
+      (ngModelChange)="subEdit.ZZH_STATUS = $event">
+    </po-select>
+  </div>
+
+</po-modal>
